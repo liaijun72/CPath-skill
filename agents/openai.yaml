@@ -1,0 +1,4 @@
+interface:
+  display_name: "CPath Skill (CLAM & TRIDENT & HoverNet)"
+  short_description: "CLI commands for CLAM & TRIDENT pathology pipelines"
+  default_prompt: "Use $CPath-skill to generate correct CLI commands for my CLAM and TRIDENT whole-slide pathology workflows."

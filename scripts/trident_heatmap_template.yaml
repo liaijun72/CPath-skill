@@ -1,0 +1,71 @@
+# ------------------------------------------------------------------
+# trident_heatmap_template.yaml
+# Standalone CLAM attention heatmap from TRIDENT precomputed features.
+# No CLAM segmentation / patching / feature extraction is configured:
+# tissue and features already come from TRIDENT. Only the trained CLAM
+# model (attention), the TRIDENT h5 files, and display options are needed.
+# ------------------------------------------------------------------
+
+model_arguments:
+  # trained CLAM checkpoint (e.g. best val-AUC fold)
+  ckpt_path: CLAM/results/hypo_vs_larynx_CLAM_s1_s1/s_1_checkpoint.pt
+  model_type: clam_sb            # clam_sb / clam_mb
+  model_size: small
+  drop_out: 0.25                 # must match training
+  embed_dim: 1024                # must match the patch encoder used by TRIDENT
+  n_classes: 2
+  label_dict:                    # must match training
+    Hypoharynx: 0
+    Larynx: 1
+
+data_arguments:
+  # list of slides to make heatmaps for: slide_id,label,source
+  process_list: CLAM/heatmaps/process_lists/hypo_vs_larynx_heatmap.csv
+  # one directory per 'source' column value
+  data_dir:
+    Hypoharynx: E:/Desktop/DLCourse/test/DATA_DIRECTORY/Hypoharynx
+    Larynx: E:/Desktop/DLCourse/test/DATA_DIRECTORY/Larynx
+  data_dir_key: source
+  slide_ext: .svs
+  # TRIDENT non-overlap features (coarse heatmap + prediction + sampling)
+  precomputed_h5_dir: E:/Desktop/DLCourse/test/TRIDENT/trident_processed/20x_256px_0px_overlap/features_resnet50
+  # TRIDENT overlap features (fine heatmap); omit to disable the fine heatmap
+  precomputed_h5_overlap_dir: E:/Desktop/DLCourse/test/TRIDENT/trident_processed/20x_256px_128px_overlap/features_resnet50
+  # optional TRIDENT tissue contours for masking the heatmap to tissue only
+  contours_dir: E:/Desktop/DLCourse/test/TRIDENT/trident_processed/contours_geojson
+
+heatmap_arguments:
+  save_exp_code: hypo_vs_larynx_hm_trident
+  raw_save_dir: CLAM/heatmaps/heatmap_raw_results
+  production_save_dir: CLAM/heatmaps/heatmap_production_results
+  # 'unified' (recommended): one unified 20x canvas, block == patch stride, all
+  #   slides share the same physical scale; memory bounded by 20x resolution.
+  # 'extraction': draw at the pyramid level TRIDENT used (legacy behavior).
+  draw_mode: unified
+  unified_patch_size: auto       # auto = use TRIDENT patch_size from h5 attrs; or set a fixed integer
+  # 'auto' = the pyramid level TRIDENT used for extraction (recommended);
+  # an explicit level index can be given instead
+  vis_level: auto
+  custom_downsample: 1           # only used by draw_mode=extraction
+  max_canvas_pixels: 100000000   # auto-upscale custom_downsample if canvas exceeds this
+  alpha: 0.4
+  cmap: jet
+  save_orig: true
+  save_ext: jpg
+  use_ref_scores: true           # score2percentile normalization (CLAM-style)
+  calc_fine_heatmap: true        # requires precomputed_h5_overlap_dir
+
+sample_arguments:
+  samples:
+    - name: topk_high_attention
+      sample: true
+      seed: 1
+      k: 15
+      mode: topk
+      # output size (and patch FOV in pixels at the target magnification used
+      # for features/training/heatmap); same physical scale across slides
+      sample_size: 512
+
+# `trident_heatmap.py` does NOT generate `_pixel_size.csv`.
+# Later run `extract_slide_metadata.py` to create slide JSON, then pass it to
+# `hovernet_segment.py --slide_metadata ... --sampling_source trident --trident_h5_dir <features_dir>`.
